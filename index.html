@@ -56,6 +56,8 @@ const sb = createClient(SUPA, KEY, { auth: { persistSession: true } });
 const q = new URLSearchParams(location.search);
 const plan = (q.get("p") || "").toLowerCase();
 let urlU = (q.get("u") || "").trim();
+const t = (q.get("t") || "").trim();
+const GO = SUPA + "/functions/v1/go";
 
 const $ = (id) => document.getElementById(id);
 const msg = (t, cls) => { const m = $("msg"); m.textContent = t; m.className = "msg " + (cls || ""); };
@@ -107,8 +109,25 @@ $("forgot") && $("forgot").addEventListener("click", async () => {
   msg("Te enviei um email pra redefinir a senha. 💜","ok");
 });
 
-// se já estiver logado (voltou), tenta liberar direto
-(async () => { if(plan){ const { data:{ session } } = await sb.auth.getSession(); if(session) redeem(); } })();
+function expired(){
+  $("ttl").textContent = "Link expirado";
+  $("sub").textContent = "Esse link de acesso expirou. Volta no chat da Silmara e toca em “Acessar” de novo pra liberar. 💜";
+  $("form").innerHTML = "";
+}
+
+// valida o token descartável (se vier do redirect) e, se já logado, libera direto
+(async () => {
+  if(!plan) return;
+  if(t){
+    try{
+      const r = await fetch(GO + "?check=" + encodeURIComponent(t));
+      const d = await r.json();
+      if(d && d.ok === false){ expired(); return; }
+    }catch(e){ /* fail-open: segue normal, nunca trava comprador */ }
+  }
+  const { data:{ session } } = await sb.auth.getSession();
+  if(session) redeem();
+})();
 </script>
 </body>
 </html>
