@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meu VIP</title>
+<style>
+  :root{color-scheme:dark;--bg:#0a0a0b;--card:#141416;--line:#1f1f22;--fg:#f2f2f3;--muted:#8c8c94;--accent:#e11d48}
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh}
+  header{position:sticky;top:0;z-index:5;background:rgba(10,10,11,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  header b{font-size:.95rem}
+  .cd{font-size:.78rem;color:#f2c3cf;background:rgba(225,29,72,.14);border:1px solid rgba(225,29,72,.5);padding:.3rem .6rem;border-radius:7px;font-weight:700;white-space:nowrap}
+  .wrap{max-width:720px;margin:0 auto;padding:16px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:520px){.grid{grid-template-columns:1fr}}
+  figure{margin:0;border-radius:12px;overflow:hidden;background:var(--card);border:1px solid var(--line)}
+  figure img,figure video{width:100%;display:block;max-height:82vh;object-fit:cover;background:#000}
+  figcaption{padding:.5rem .7rem;font-size:.85rem;color:var(--muted)}
+  .state{min-height:70vh;display:grid;place-items:center;text-align:center;padding:24px}
+  .state .box{max-width:340px}
+  .state .ic{width:52px;height:52px;border-radius:50%;background:var(--accent);margin:0 auto 1rem;display:grid;place-items:center;font-size:1.5rem}
+  .state h1{font-size:1.35rem;margin:0 0 .5rem}
+  .state p{color:var(--muted);line-height:1.55;margin:0}
+  .foot{text-align:center;color:#5a5a62;font-size:.72rem;padding:1.4rem}
+  .spin{width:30px;height:30px;border:3px solid #26262b;border-top-color:var(--accent);border-radius:50%;animation:sp 1s linear infinite;margin:0 auto}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body oncontextmenu="return false">
+  <div id="app"><div class="state"><div class="spin"></div></div></div>
+  <div class="foot">conteúdo exclusivo · acesso pessoal e temporário</div>
+
+<script>
+(function(){
+  var FN = "https://mfxyavlpbofcdiylnnjm.supabase.co/functions/v1/vip";
+  var app = document.getElementById("app");
+  var q = new URLSearchParams(location.search);
+  var plan = (q.get("p")||"").toLowerCase();
+
+  // identidade do comprador: ?u do bot ({lead.id}); senão token 1st-party deste navegador
+  var u = (q.get("u")||"").trim();
+  if(!u || u === "{lead.id}"){
+    try{ u = localStorage.getItem("vipk"); if(!u){ u = (crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()).replace(/-/g,""); localStorage.setItem("vipk", u);} }
+    catch(e){ u = "anon"+Date.now(); }
+  }
+
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c];}); }
+  function state(ic,title,msg){ app.innerHTML = '<div class="state"><div class="box"><div class="ic">'+ic+'</div><h1>'+title+'</h1><p>'+msg+'</p></div></div>'; }
+
+  if(!plan){ state("🔒","Link inválido","Esse link não é válido. Fala com a Silmara no Telegram. 💜"); return; }
+
+  fetch(FN+"?p="+encodeURIComponent(plan)+"&u="+encodeURIComponent(u),{cache:"no-store"})
+   .then(function(r){return r.json();})
+   .then(function(d){
+     if(!d || !d.ok){ state("🔒","Link inválido","Esse link não é válido. Fala com a Silmara no Telegram. 💜"); return; }
+     if(d.expired){ state("⌛","Acesso expirado","Seu acesso ao <b>"+esc(d.label)+"</b> expirou. 😢<br><br>Pra voltar a ver tudo é só renovar com a Silmara no Telegram. 🔥"); return; }
+     render(d);
+   })
+   .catch(function(){ state("⚠️","Ops","Não consegui carregar agora. Fecha e abre o link de novo em instantes. 💜"); });
+
+  function render(d){
+    var media = d.media || [];
+    var cards = media.map(function(it){
+      if(it.kind==="video") return '<figure><video src="'+esc(it.url)+'" controls controlsList="nodownload noplaybackrate" playsinline preload="metadata"></video>'+(it.caption?'<figcaption>'+esc(it.caption)+'</figcaption>':'')+'</figure>';
+      return '<figure><img src="'+esc(it.url)+'" loading="lazy" alt=""/>'+(it.caption?'<figcaption>'+esc(it.caption)+'</figcaption>':'')+'</figure>';
+    }).join("");
+    var body = media.length
+      ? '<div class="wrap"><div class="grid">'+cards+'</div></div>'
+      : '<div class="state"><div class="box"><div class="ic">🔥</div><h1>Tá liberado!</h1><p>Seu acesso <b>'+esc(d.label)+'</b> está ativo. O conteúdo novo é postado aqui — volta já já. 💜</p></div></div>';
+    app.innerHTML = '<header><b>🔥 '+esc(d.label||"VIP")+'</b><span class="cd" id="cd">…</span></header>'+body;
+    var E = new Date(d.expires_at).getTime();
+    function tick(){
+      var s = Math.floor((E-Date.now())/1000); var el=document.getElementById("cd"); if(!el) return;
+      if(s<=0){ el.textContent="expirado"; location.reload(); return; }
+      var dd=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60);
+      el.textContent=(dd>0?dd+"d ":"")+h+"h "+m+"m restantes";
+    }
+    tick(); setInterval(tick,30000);
+  }
+})();
+</script>
+</body>
+</html>
