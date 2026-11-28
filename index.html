@@ -94,7 +94,7 @@ $("btn") && $("btn").addEventListener("click", async () => {
     let { error:se } = await sb.auth.signInWithPassword({ email, password: pw });
     if(se){
       const { data:su, error:sue } = await sb.auth.signUp({ email, password: pw });
-      if(sue){ msg(sue.message && /registered|exists/i.test(sue.message) ? "Esse email já tem conta — confere a senha." : "Não consegui criar a conta. Tenta outro email.","err"); $("btn").disabled=false; s.remove(); return; }
+      if(sue){ const em=((sue.message||"")+" "+(sue.code||"")).toLowerCase(); msg(/weak|guess|pwned|leaked/.test(em) ? "Essa senha é muito fácil de adivinhar. Põe uma senha mais forte (mistura letras e números). 🔒" : (/registered|exists|already/.test(em) ? "Esse email já tem conta — confere a senha e tenta de novo." : "Não consegui criar a conta agora. Tenta uma senha diferente. 💜"),"err"); $("btn").disabled=false; s.remove(); return; }
       if(su && !su.session){ msg("Conta criada! Confirma pelo link que enviamos no teu email e volta aqui pra liberar. 💜","ok"); $("btn").disabled=false; s.remove(); return; }
     }
     s.remove();
