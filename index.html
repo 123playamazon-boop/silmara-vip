@@ -105,8 +105,8 @@ $("btn") && $("btn").addEventListener("click", async () => {
 $("forgot") && $("forgot").addEventListener("click", async () => {
   const email = $("email").value.trim().toLowerCase();
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ msg("Coloca teu email no campo acima primeiro.","err"); return; }
-  await sb.auth.resetPasswordForEmail(email, { redirectTo: VEZ });
-  msg("Te enviei um email pra redefinir a senha. 💜","ok");
+  await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/?p=" + encodeURIComponent(plan || "teste") });
+  msg("Te enviei um email pra criar uma senha nova. Abre o link que chegou no teu email. 💜","ok");
 });
 
 function expired(){
@@ -115,8 +115,33 @@ function expired(){
   $("form").innerHTML = "";
 }
 
+let recoveryMode = false;
+function showRecovery(){
+  if(recoveryMode) return;
+  recoveryMode = true;
+  $("ttl").textContent = "Criar nova senha 🔒";
+  $("sub").textContent = "Escolhe uma senha nova pra entrar no teu conteúdo.";
+  $("form").innerHTML = '<label>Nova senha</label><input id="np" type="password" autocomplete="new-password" placeholder="mínimo 6 caracteres"><button id="save">Salvar nova senha</button><div class="msg" id="msg"></div>';
+  $("save").addEventListener("click", async () => {
+    const np = $("np").value;
+    if(np.length < 6){ msg("A senha precisa de pelo menos 6 caracteres.","err"); return; }
+    $("save").disabled = true; msg("Salvando…");
+    const { error } = await sb.auth.updateUser({ password: np });
+    if(error){ msg("Não consegui salvar agora. Tenta de novo. 💜","err"); $("save").disabled=false; return; }
+    $("ttl").textContent = "Senha alterada! 🔥";
+    $("sub").innerHTML = "Tá tudo certo. Entra no teu conteúdo com a senha nova:";
+    $("form").innerHTML = '<a class="go" href="'+VEZ+'">Entrar no meu conteúdo →</a>';
+  });
+}
+
+// link de recuperação de senha → mostra a tela de criar nova senha (não libera direto)
+const isRecovery = /type=recovery/.test(location.hash) || /type=recovery/.test(location.search);
+sb.auth.onAuthStateChange((event) => { if(event === "PASSWORD_RECOVERY") showRecovery(); });
+if(isRecovery) showRecovery();
+
 // valida o token descartável (se vier do redirect) e, se já logado, libera direto
 (async () => {
+  if(isRecovery || recoveryMode) return;
   if(!plan) return;
   if(t){
     try{
